@@ -54,6 +54,14 @@ h1{font:800 clamp(30px,8vw,44px)/1.1 "Noto Sans KR",sans-serif;margin:6px 0 4px;
 .cal i{min-height:54px;border-radius:8px;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;font-style:normal;font-size:13px;color:var(--mut);line-height:1.15;padding:3px 1px}
 .cal i s{text-decoration:none;font:700 12px "Space Grotesk",sans-serif;letter-spacing:-.3px;white-space:nowrap}
 .cal i u{text-decoration:none;font-size:11px;opacity:.85;white-space:nowrap}
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 6px}
+.mhead div{text-align:center}
+.mhead b{display:block;font:700 20px "Space Grotesk","Noto Sans KR",sans-serif}
+.mhead small{color:var(--mut);font-size:13px}
+.mnav{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:26px;line-height:1}
+.mnav:disabled{opacity:.3;cursor:default}
+#calWrap{touch-action:pan-y;transition:transform .2s,opacity .2s}
+.cal i.x{visibility:hidden}
 .wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;font-size:12px;color:var(--mut);text-align:center;margin-top:6px}
 .cal i.on{background:var(--co);color:#fff;font-weight:700}
 .cal i.t{outline:2px solid var(--co2)}
@@ -125,9 +133,12 @@ h1{font:800 clamp(30px,8vw,44px)/1.1 "Noto Sans KR",sans-serif;margin:6px 0 4px;
   <button class="ghost hide" id="resumeBtn"></button>
  </div>
  <div class="card" style="margin-top:14px">
-  <div class="lbl" style="margin-top:0" id="calTitle"></div>
+  <div class="lbl" style="margin-top:0">학습 달력 <span style="font-weight:400">(옆으로 넘기면 다른 달)</span></div>
+  <div class="mhead"><button class="mnav" id="mPrev" aria-label="이전 달">‹</button><div><b id="mTitle"></b><small id="mSum"></small></div><button class="mnav" id="mNext" aria-label="다음 달">›</button></div>
+  <div id="calWrap">
   <div class="wk"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
   <div class="cal" id="cal"></div>
+  </div>
   <p class="sub" style="font-size:13px;margin-top:8px">칸 안 숫자: 위는 날짜, 아래는 맞힌 개수 / 푼 단어 수</p>
   <div class="lbl">학습 기록</div>
   <ul class="hist" id="hist"></ul>
@@ -184,6 +195,24 @@ function paintScope(){document.querySelectorAll('#scope .chip').forEach(b=>b.set
 document.querySelectorAll('#scope .chip').forEach(b=>b.onclick=()=>{scope=b.dataset.v;st.set('scope',scope);paintScope()});
 
 function getDaily(){let d=st.get('daily',null);if(!d){d={};for(const r of st.get('rec',[])){const x=d[r.date]||(d[r.date]={c:0,n:0});x.c+=r.score;x.n+=r.total}st.set('daily',d)}return d}
+let calOff=0;
+function drawCal(){
+ const daily=getDaily(),days=st.get('days',[]),set=new Set(days),t=ymd(new Date());
+ const now=new Date(),y0=now.getFullYear(),m0=now.getMonth();
+ const first=days.length?new Date(days[0]+'T12:00'):now;
+ const minOff=(first.getFullYear()-y0)*12+first.getMonth()-m0;
+ calOff=Math.max(Math.min(calOff,0),Math.min(minOff,0));
+ const base=new Date(y0,m0+calOff,1,12),y=base.getFullYear(),m=base.getMonth(),n=new Date(y,m+1,0).getDate(),lead=base.getDay();
+ let h='',cd=0,cc=0,cn=0;
+ for(let i=0;i<lead;i++)h+='<i class="x"></i>';
+ for(let d=1;d<=n;d++){const k=y+'-'+pad(m+1)+'-'+pad(d),dd=daily[k];if(set.has(k))cd++;if(dd){cc+=dd.c;cn+=dd.n}
+  h+=`<i class="${set.has(k)?'on':''} ${k===t?'t':''}" title="${k}">${d}${dd?`<s>${dd.c}/${dd.n}</s>`:''}</i>`}
+ $('cal').innerHTML=h;
+ $('mTitle').textContent=`${y}년 ${m+1}월`;
+ $('mSum').textContent=cd?`${cd}일 학습 · ${cc}개 맞힘 / ${cn}단어`:'이 달은 기록이 없어요';
+ $('mPrev').disabled=calOff<=Math.min(minOff,0);$('mNext').disabled=calOff>=0;
+}
+function moveCal(dir){const before=calOff;calOff+=dir;drawCal();if(calOff===before)return;const w=$('calWrap');w.style.transition='none';w.style.transform=`translateX(${dir*40}px)`;w.style.opacity='.3';requestAnimationFrame(()=>requestAnimationFrame(()=>{w.style.transition='';w.style.transform='';w.style.opacity=''}))}
 function streak(days){if(!days.length)return 0;let n=1;for(let i=days.length-1;i>0;i--){if(dayDiff(days[i-1],days[i])===1)n++;else break}const t=ymd(new Date());return dayDiff(days[days.length-1],t)<=1?n:0}
 
 function home(){
@@ -198,10 +227,8 @@ function home(){
  $('sWrong').textContent=st.get('wrong',[]).length;
  const s=st.get('sess',null);
  if(s&&s.i<s.ids.length){$('resumeBtn').classList.remove('hide');$('resumeBtn').textContent=`이어서 하기 (${s.i}/${s.ids.length}, ${kdate(s.date)} 시작)`}else $('resumeBtn').classList.add('hide');
- // calendar: last 5 weeks
- const daily=getDaily(),set=new Set(days),now=new Date();now.setHours(12);const start=new Date(now);start.setDate(now.getDate()-now.getDay()-28);
- let h='';for(let i=0;i<35;i++){const d=new Date(start);d.setDate(start.getDate()+i);const k=ymd(d);const dd=daily[k];h+=`<i class="${set.has(k)?'on':''} ${k===t?'t':''}" title="${k}">${d.getDate()}${dd?`<s>${dd.c}/${dd.n}</s>`:''}</i>`}
- $('cal').innerHTML=h;$('calTitle').textContent='학습 달력 (최근 5주, 파란 칸 = 학습한 날)';
+ const daily=getDaily();calOff=0;drawCal();
+ 
  const dk=Object.keys(daily).sort().reverse().slice(0,14);
  $('hist').innerHTML=dk.length?dk.map(k=>{const d=daily[k],p=Math.round(d.c/d.n*100),di=days.indexOf(k);return `<li><span>${di>=0?di+1+'일차 · ':''}${esc(kdate(k))}</span><span>${d.c}개 맞힘 / ${d.n}단어 (${p}%)</span></li>`}).join(''):'<li><span>아직 기록이 없어요</span><span></span></li>';
 }
@@ -229,6 +256,9 @@ $('quit').onclick=()=>$('dlg').classList.remove('hide');
 $('dNo').onclick=()=>$('dlg').classList.add('hide');
 $('dYes').onclick=()=>{$('dlg').classList.add('hide');speechSynthesis&&speechSynthesis.cancel();home()};
 $('homeBtn').onclick=home;
+$('mPrev').onclick=()=>moveCal(-1);$('mNext').onclick=()=>moveCal(1);
+{let sx=0,sy=0;const w=$('calWrap');w.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+w.addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.3)moveCal(dx<0?1:-1)},{passive:true});}
 
 function run(){show('quiz');ask()}
 function sameish(a,b){a=a.replace(/\s/g,'');b=b.replace(/\s/g,'');return a===b||a.includes(b)||b.includes(a)}
