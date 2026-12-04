@@ -133,7 +133,7 @@ h1{font:800 clamp(30px,8vw,44px)/1.1 "Noto Sans KR",sans-serif;margin:6px 0 4px;
   <button class="ghost hide" id="resumeBtn"></button>
  </div>
  <div class="card" style="margin-top:14px">
-  <div class="lbl" style="margin-top:0">학습 달력 <span style="font-weight:400">(옆으로 넘기면 다른 달)</span></div>
+  <div class="lbl" style="margin-top:0">학습 달력</div>
   <div class="mhead"><button class="mnav" id="mPrev" aria-label="이전 달">‹</button><div><b id="mTitle"></b><small id="mSum"></small></div><button class="mnav" id="mNext" aria-label="다음 달">›</button></div>
   <div id="calWrap">
   <div class="wk"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
@@ -199,9 +199,6 @@ let calOff=0;
 function drawCal(){
  const daily=getDaily(),days=st.get('days',[]),set=new Set(days),t=ymd(new Date());
  const now=new Date(),y0=now.getFullYear(),m0=now.getMonth();
- const first=days.length?new Date(days[0]+'T12:00'):now;
- const minOff=(first.getFullYear()-y0)*12+first.getMonth()-m0;
- calOff=Math.max(Math.min(calOff,0),Math.min(minOff,0));
  const base=new Date(y0,m0+calOff,1,12),y=base.getFullYear(),m=base.getMonth(),n=new Date(y,m+1,0).getDate(),lead=base.getDay();
  let h='',cd=0,cc=0,cn=0;
  for(let i=0;i<lead;i++)h+='<i class="x"></i>';
@@ -210,7 +207,6 @@ function drawCal(){
  $('cal').innerHTML=h;
  $('mTitle').textContent=`${y}년 ${m+1}월`;
  $('mSum').textContent=cd?`${cd}일 학습 · ${cc}개 맞힘 / ${cn}단어`:'이 달은 기록이 없어요';
- $('mPrev').disabled=calOff<=Math.min(minOff,0);$('mNext').disabled=calOff>=0;
 }
 function moveCal(dir){const before=calOff;calOff+=dir;drawCal();if(calOff===before)return;const w=$('calWrap');w.style.transition='none';w.style.transform=`translateX(${dir*40}px)`;w.style.opacity='.3';requestAnimationFrame(()=>requestAnimationFrame(()=>{w.style.transition='';w.style.transform='';w.style.opacity=''}))}
 function streak(days){if(!days.length)return 0;let n=1;for(let i=days.length-1;i>0;i--){if(dayDiff(days[i-1],days[i])===1)n++;else break}const t=ymd(new Date());return dayDiff(days[days.length-1],t)<=1?n:0}
